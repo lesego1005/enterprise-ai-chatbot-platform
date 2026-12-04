@@ -1,0 +1,33 @@
+# AI & LLM
+openai==3.63.0
+langchain-core==1.9.0
+langchain-openai==1.8.6
+langchain-pinecone==0.2.13
+langchain-text-splitters==1.2.0
+pinecone==7.3.0
+
+# Document processing
+pypdf==7.2.0
+python-multipart==0.0.34
+
+# Backend API
+fastapi==0.165.1
+uvicorn[standard]==0.55.0
+
+# Frontend
+streamlit==1.68.0
+plotly==7.2.0
+pandas==3.1.2
+requests==2.34.2
+
+# Database
+SQLAlchemy==2.1.9
+
+# Configuration
+pydantic==2.14.4
+pydantic-settings==2.16.4
+python-dotenv==1.2.4
+
+# Testing
+pytest==9.2.0
+httpx==0.29.0
