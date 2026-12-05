@@ -8,9 +8,9 @@ from utils import APIError, api_post, backend_status_sidebar
 st.set_page_config(page_title="Enterprise AI Chatbot Platform", page_icon="🤖", layout="wide")
 
 st.title("🤖 Enterprise AI Chatbot Platform")
-st.caption("Ask questions about your company documents. Powered by RAG + GPT-4o-mini.")
-
-backend_status_sidebar()
+health = backend_status_sidebar()
+model = health["chat_model"] if health else "an LLM"
+st.caption(f"Ask questions about your company documents. Powered by RAG + {model}.")
 
 if "messages" not in st.session_state:
     st.session_state.messages = []

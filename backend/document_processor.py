@@ -8,6 +8,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
 from backend.config import settings
+from backend.llm_providers import get_embeddings
 
 SUPPORTED_EXTENSIONS = {".pdf", ".txt", ".md"}
 
@@ -55,23 +56,28 @@ def split_into_chunks(pages: list[LCDocument], filename: str) -> list[LCDocument
 @lru_cache(maxsize=1)
 def get_vector_store():
     """Connect to Pinecone (creating the serverless index on first use) and return the store."""
-    from langchain_openai import OpenAIEmbeddings
     from langchain_pinecone import PineconeVectorStore
     from pinecone import Pinecone, ServerlessSpec
 
     pc = Pinecone(api_key=settings.pinecone_api_key)
-    if settings.pinecone_index_name not in pc.list_indexes().names():
+    name = settings.index_name
+    if name not in pc.list_indexes().names():
         pc.create_index(
-            name=settings.pinecone_index_name,
+            name=name,
             dimension=settings.embedding_dimension,
             metric="cosine",
             spec=ServerlessSpec(cloud=settings.pinecone_cloud, region=settings.pinecone_region),
         )
+    else:
+        existing = pc.describe_index(name).dimension
+        if existing != settings.embedding_dimension:
+            raise RuntimeError(
+                f"Pinecone index '{name}' has dimension {existing}, but {settings.llm_provider} "
+                f"embeddings need {settings.embedding_dimension}. Use a different "
+                "PINECONE_INDEX_NAME (or leave it empty for the per-provider default)."
+            )
 
-    embeddings = OpenAIEmbeddings(model=settings.embedding_model, api_key=settings.openai_api_key)
-    return PineconeVectorStore(
-        index=pc.Index(settings.pinecone_index_name), embedding=embeddings
-    )
+    return PineconeVectorStore(index=pc.Index(name), embedding=get_embeddings())
 
 
 def process_document(file_bytes: bytes, filename: str) -> int:

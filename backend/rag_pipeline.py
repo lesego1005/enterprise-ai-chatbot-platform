@@ -7,6 +7,7 @@ from langchain_core.prompts import ChatPromptTemplate
 
 from backend.config import settings
 from backend.document_processor import get_vector_store
+from backend.llm_providers import get_chat_model
 
 NOT_FOUND_MESSAGE = "I could not find this information in the uploaded documents."
 
@@ -41,14 +42,7 @@ def format_context(docs: list[LCDocument]) -> str:
 
 
 def get_llm():
-    from langchain_openai import ChatOpenAI
-
-    return ChatOpenAI(
-        model=settings.llm_model,
-        api_key=settings.openai_api_key,
-        temperature=settings.temperature,
-        max_tokens=settings.max_tokens,
-    )
+    return get_chat_model()
 
 
 def is_answered(answer: str) -> bool:

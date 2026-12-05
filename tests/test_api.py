@@ -60,7 +60,7 @@ def test_pipeline_failure_returns_502(client, monkeypatch):
 
 
 def test_missing_keys_returns_503(client, monkeypatch):
-    monkeypatch.setattr(main.settings, "openai_api_key", "")
+    monkeypatch.setattr(main.settings, "google_api_key", "")
     assert client.post("/chat", json={"question": "Q"}).status_code == 503
 
 

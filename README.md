@@ -14,7 +14,8 @@ a deterministic "I don't know" fallback, a full audit log and a live outcome-KPI
 ---
 
 ## ✨ Features
-- **RAG pipeline** — LangChain + OpenAI embeddings + Pinecone vector search; GPT-4o-mini answers only from retrieved context
+- **RAG pipeline** — LangChain + embeddings + Pinecone vector search; the LLM answers only from retrieved context
+- **Provider-agnostic** — switch between Google Gemini (free tier) and OpenAI with one line in `.env` (`LLM_PROVIDER`); no vendor lock-in
 - **Citation-backed answers** — every grounded answer shows its source documents
 - **Hallucination guardrails** — engineered system prompt, fixed fallback answer, prompt-injection hardening, temperature 0.1
 - **Document management** — upload PDF / TXT / Markdown through the UI; automatic chunking and indexing
@@ -31,7 +32,7 @@ a deterministic "I don't know" fallback, a full audit log and a live outcome-KPI
         │  REST
         ▼
  FastAPI (:8000) ──► RAG pipeline ──► Pinecone (vector search)
-        │                  └────────► OpenAI GPT-4o-mini + text-embedding-3-small
+        │                  └────────► LLM + embeddings: Gemini (default, free) or OpenAI
         └──► SQLite (audit log + KPIs)
 ```
 Full details: [docs/architecture.md](docs/architecture.md)
@@ -41,8 +42,8 @@ Full details: [docs/architecture.md](docs/architecture.md)
 |-----------|-----------|---------|
 | Frontend | Streamlit + Plotly | Chat UI, document upload, KPI dashboard |
 | Backend | FastAPI + Uvicorn | REST API, request validation, orchestration |
-| LLM | OpenAI GPT-4o-mini | Answer generation |
-| Embeddings | OpenAI text-embedding-3-small | Semantic vectors (1536-d) |
+| LLM | Google Gemini Flash (default) · OpenAI GPT-4o-mini (optional) | Answer generation |
+| Embeddings | gemini-embedding-001 (768-d) · text-embedding-3-small (1536-d) | Semantic vectors |
 | RAG framework | LangChain (LCEL) | Prompting, chunking, retrieval |
 | Vector DB | Pinecone (serverless, AWS us-east-1) | Similarity search |
 | Database | SQLite + SQLAlchemy | Conversation audit log, KPI data |
@@ -50,7 +51,8 @@ Full details: [docs/architecture.md](docs/architecture.md)
 | Cloud | AWS EC2 | Hosting |
 
 ## 🚀 Quick Start
-Prerequisites: Python 3.11+, an [OpenAI API key](https://platform.openai.com/api-keys) and a [Pinecone API key](https://app.pinecone.io).
+Prerequisites: Python 3.11+ and two **free** keys — a [Google AI Studio API key](https://aistudio.google.com/apikey) (Gemini) and a [Pinecone API key](https://app.pinecone.io) (Starter plan).
+To use OpenAI instead, set `LLM_PROVIDER=openai` and `OPENAI_API_KEY` in `.env` (paid, pre-purchased credits).
 
 ```bash
 git clone https://github.com/YOUR-USERNAME/enterprise-ai-chatbot-platform
@@ -138,6 +140,7 @@ docs/         Architecture, product backlog, KPI framework
 - **Prompt engineering is a control surface** — a fixed fallback sentence makes "unanswered" measurable, turning a prompt into a KPI.
 - **Cite from metadata, not from the model** — sources come from retrieval metadata, so citations can't be hallucinated.
 - **Measure from day one** — logging every interaction made the KPI dashboard almost free to build.
+- **Abstract the model provider** — a small factory layer made swapping OpenAI for Gemini a config change, not a rewrite; each provider gets its own vector index because embeddings from different models aren't comparable.
 - **Containers remove "works on my machine"** — the same image runs locally and on EC2.
 
 ## 📄 License

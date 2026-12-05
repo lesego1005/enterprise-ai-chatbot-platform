@@ -9,6 +9,8 @@ sys.path.insert(0, str(ROOT))
 
 _db_dir = tempfile.mkdtemp()
 os.environ["DATABASE_URL"] = f"sqlite:///{Path(_db_dir, 'test.db').as_posix()}"
+os.environ["LLM_PROVIDER"] = "gemini"
+os.environ["GOOGLE_API_KEY"] = "test-google-key"
 os.environ["OPENAI_API_KEY"] = "test-openai-key"
 os.environ["PINECONE_API_KEY"] = "test-pinecone-key"
 

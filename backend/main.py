@@ -48,14 +48,35 @@ def require_ai_configured() -> None:
     if not settings.ai_configured:
         raise HTTPException(
             status_code=503,
-            detail="AI services not configured: set OPENAI_API_KEY and PINECONE_API_KEY in .env",
+            detail=f"AI services not configured: set {' and '.join(settings.missing_keys)} in .env",
         )
+
+
+def upstream_error(exc: Exception, what: str) -> HTTPException:
+    """Turn an OpenAI / Gemini / Pinecone failure into a clear HTTP error."""
+    text = str(exc)
+    if "429" in text or "RESOURCE_EXHAUSTED" in text or "rate limit" in text.lower():
+        return HTTPException(
+            status_code=429,
+            detail=f"{settings.llm_provider} rate limit reached (free-tier quota). "
+                   "Wait a minute and try again.",
+        )
+    logger.exception("%s failed", what)
+    return HTTPException(status_code=502, detail=f"{what} error: {text}")
 
 
 # ── Health ────────────────────────────────────────────────────────────────────
 @app.get("/health")
 def health_check():
-    return {"status": "healthy", "app": settings.app_name, "ai_configured": settings.ai_configured}
+    return {
+        "status": "healthy",
+        "app": settings.app_name,
+        "ai_configured": settings.ai_configured,
+        "missing_keys": settings.missing_keys,
+        "llm_provider": settings.llm_provider,
+        "chat_model": settings.chat_model,
+        "embedding_model": settings.embedding_model,
+    }
 
 
 # ── Chat ──────────────────────────────────────────────────────────────────────
@@ -64,9 +85,8 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
     """Answer a question from the indexed documents and log it for KPI tracking."""
     try:
         result = rag_pipeline.ask_question(req.question.strip())
-    except Exception as exc:  # surface upstream (OpenAI / Pinecone) failures cleanly
-        logger.exception("RAG pipeline failed")
-        raise HTTPException(status_code=502, detail=f"AI pipeline error: {exc}") from exc
+    except Exception as exc:  # surface upstream (LLM / Pinecone) failures cleanly
+        raise upstream_error(exc, "AI pipeline") from exc
 
     convo = Conversation(
         session_id=req.session_id,
@@ -97,8 +117,7 @@ async def upload_document(file: UploadFile = File(...), db: Session = Depends(ge
     except document_processor.UnsupportedFileError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        logger.exception("Document ingestion failed")
-        raise HTTPException(status_code=502, detail=f"Ingestion error: {exc}") from exc
+        raise upstream_error(exc, "Ingestion") from exc
 
     db.add(Document(filename=file.filename, chunk_count=chunk_count))
     db.commit()

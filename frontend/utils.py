@@ -38,15 +38,18 @@ def api_post(path: str, json=None, files=None):
         raise APIError(f"Cannot reach backend at {API_URL}. Is it running?") from exc
 
 
-def backend_status_sidebar() -> None:
-    """Show backend / AI configuration status in the sidebar."""
+def backend_status_sidebar() -> dict | None:
+    """Show backend / AI configuration status in the sidebar; returns the /health payload."""
     with st.sidebar:
         try:
             health = api_get("/health")
-            st.success("Backend online", icon="✅")
-            if not health.get("ai_configured"):
-                st.warning("API keys missing — set OPENAI_API_KEY and PINECONE_API_KEY in .env",
-                           icon="⚠️")
         except APIError as exc:
             st.error(str(exc), icon="🚫")
             st.caption("Start it with: `uvicorn backend.main:app --reload`")
+            return None
+        st.success("Backend online", icon="✅")
+        st.caption(f"🧠 {health.get('llm_provider', '?')} · {health.get('chat_model', '?')}")
+        if not health.get("ai_configured"):
+            keys = " and ".join(health.get("missing_keys", [])) or "API keys"
+            st.warning(f"Missing in .env: {keys}", icon="⚠️")
+        return health
