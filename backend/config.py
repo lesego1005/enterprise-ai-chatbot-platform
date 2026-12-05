@@ -6,7 +6,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # Default models and embedding sizes per provider. Each provider's embeddings live in
 # their own Pinecone index, because vectors from different models are not comparable.
 PROVIDER_DEFAULTS = {
-    "gemini": {"chat": "gemini-flash-latest", "embedding": "gemini-embedding-001", "dim": 768},
+    # Flash-Lite: grounded extraction needs no heavy reasoning, and on the free tier it answered
+    # in ~2-5 s vs 15-60 s for the full Flash "thinking" models, with the same accuracy.
+    "gemini": {"chat": "gemini-flash-lite-latest", "embedding": "gemini-embedding-001", "dim": 768},
     "openai": {"chat": "gpt-4o-mini", "embedding": "text-embedding-3-small", "dim": 1536},
 }
 

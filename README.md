@@ -13,6 +13,16 @@ a deterministic "I don't know" fallback, a full audit log and a live outcome-KPI
 
 ---
 
+## 📸 Screenshots
+**Chat** — grounded answers with citations, and an honest fallback when the documents don't cover the question:
+
+![Chat interface](docs/screenshots/chat.jpg)
+
+**Outcome KPI dashboard** — adoption, resolution rate vs. target, latency, quality, trends and knowledge gaps:
+
+![KPI dashboard](docs/screenshots/kpi_dashboard.jpg)
+![Trends and knowledge gaps](docs/screenshots/kpi_trends_gaps.jpg)
+
 ## ✨ Features
 - **RAG pipeline** — LangChain + embeddings + Pinecone vector search; the LLM answers only from retrieved context
 - **Provider-agnostic** — switch between Google Gemini (free tier) and OpenAI with one line in `.env` (`LLM_PROVIDER`); no vendor lock-in
@@ -24,7 +34,7 @@ a deterministic "I don't know" fallback, a full audit log and a live outcome-KPI
 - **Audit logging** — every conversation stored in SQLite with sources, latency and outcome
 - **Docker** — backend + frontend run with one command; cloud-ready for AWS EC2
 - **Product backlog** — epics with outcome KPIs, priorities and kill criteria ([docs/product_backlog.md](docs/product_backlog.md))
-- **Tested** — 16 pytest tests covering the RAG logic and every API endpoint, with no network calls
+- **Tested** — 25 pytest tests covering the RAG logic and every API endpoint, with no network calls
 
 ## 🏗️ Architecture
 ```
@@ -140,6 +150,7 @@ docs/         Architecture, product backlog, KPI framework
 - **Prompt engineering is a control surface** — a fixed fallback sentence makes "unanswered" measurable, turning a prompt into a KPI.
 - **Cite from metadata, not from the model** — sources come from retrieval metadata, so citations can't be hallucinated.
 - **Measure from day one** — logging every interaction made the KPI dashboard almost free to build.
+- **Model choice is a latency decision** — on the Gemini free tier the full Flash "thinking" model took 15–60 s per answer; Flash-Lite gave identical answers on my test set in ~3–6 s. Grounded extraction doesn't need heavy reasoning, and the KPI dashboard made the problem visible immediately.
 - **Abstract the model provider** — a small factory layer made swapping OpenAI for Gemini a config change, not a rewrite; each provider gets its own vector index because embeddings from different models aren't comparable.
 - **Containers remove "works on my machine"** — the same image runs locally and on EC2.
 

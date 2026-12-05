@@ -39,7 +39,7 @@ matching LangChain chat model and embeddings; nothing else in the pipeline knows
 
 | Setting | gemini | openai |
 |---------|--------|--------|
-| Chat model | `gemini-flash-latest` | `gpt-4o-mini` |
+| Chat model | `gemini-flash-lite-latest` | `gpt-4o-mini` |
 | Embeddings | `gemini-embedding-001` (768-d) | `text-embedding-3-small` (1536-d) |
 | Pinecone index | `enterprise-chatbot-gemini` | `enterprise-chatbot-openai` |
 | Key | `GOOGLE_API_KEY` | `OPENAI_API_KEY` |
@@ -55,7 +55,8 @@ provider, re-upload documents. Free-tier rate-limit errors are returned as HTTP 
 | Deterministic fallback | Fixed "could not find" message, detected for KPI tracking |
 | Citations | Sources derived from retrieval metadata, shown only for grounded answers |
 | Prompt-injection hardening | System prompt tells the model to ignore instructions inside documents |
-| Low temperature | 0.1 on OpenAI; Gemini uses Google's recommended default for its thinking models |
+| Low temperature | 0.1 on OpenAI; Gemini keeps Google's recommended default |
+| Latency-aware model choice | Gemini Flash-Lite: same answer accuracy as full Flash in testing, ~10x faster on the free tier |
 | Audit log | Every question/answer stored with timestamp, sources and latency |
 | Secrets | API keys only in `.env` (git-ignored, docker-ignored) |
 | Input limits | Question length ≤ 2000 chars, upload size ≤ 20 MB, file-type allow-list |

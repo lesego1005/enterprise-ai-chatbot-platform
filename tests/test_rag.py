@@ -51,7 +51,8 @@ def test_answer_with_citations(patch_rag):
     result = rag_pipeline.ask_question("How many leave days?")
 
     assert result["was_answered"] is True
-    assert result["sources"] == ["hr_policy.pdf", "remote.md"]
+    # remote.md was retrieved but not cited, so it is not listed as a source
+    assert result["sources"] == ["hr_policy.pdf"]
     assert "25 days" in result["answer"]
     assert result["response_time_ms"] >= 0
 
@@ -101,3 +102,15 @@ def test_unsupported_and_empty_files_rejected():
         document_processor.load_pages(b"data", "image.png")
     with pytest.raises(document_processor.UnsupportedFileError):
         document_processor.load_pages(b"   ", "empty.txt")
+
+
+def test_labels_and_float_pages():
+    # Pinecone returns page numbers as floats; only PDFs show a page.
+    assert rag_pipeline._label(_doc("x", "a.pdf", 2.0)) == "[a.pdf, page 2]"
+    assert rag_pipeline._label(_doc("x", "notes.md", 1.0)) == "[notes.md]"
+
+
+def test_cited_sources_falls_back_to_retrieved():
+    docs = [_doc("a", "a.md"), _doc("b", "b.md")]
+    assert rag_pipeline.cited_sources("Answer [b.md].", docs) == ["b.md"]
+    assert rag_pipeline.cited_sources("Answer with no brackets.", docs) == ["a.md", "b.md"]

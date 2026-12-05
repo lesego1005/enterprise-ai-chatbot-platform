@@ -31,14 +31,26 @@ PROMPT = ChatPromptTemplate.from_messages(
 )
 
 
+def _label(doc: LCDocument) -> str:
+    source = doc.metadata.get("source_file", "Unknown")
+    page = doc.metadata.get("page")
+    # Pinecone returns numbers as floats (1.0); page numbers only matter for PDFs.
+    if source.lower().endswith(".pdf") and page is not None:
+        return f"[{source}, page {int(page)}]"
+    return f"[{source}]"
+
+
 def format_context(docs: list[LCDocument]) -> str:
     if not docs:
         return "(no relevant documents found)"
-    return "\n\n---\n\n".join(
-        f"[{d.metadata.get('source_file', 'Unknown')}, page {d.metadata.get('page', '?')}]\n"
-        f"{d.page_content}"
-        for d in docs
-    )
+    return "\n\n---\n\n".join(f"{_label(d)}\n{d.page_content}" for d in docs)
+
+
+def cited_sources(answer: str, docs: list[LCDocument]) -> list[str]:
+    """Sources the answer actually cites; falls back to everything retrieved if it cites none."""
+    retrieved = sorted({d.metadata.get("source_file", "Unknown") for d in docs})
+    cited = [s for s in retrieved if s in answer]
+    return cited or retrieved
 
 
 def get_llm():
@@ -60,8 +72,9 @@ def ask_question(question: str) -> dict:
     answer = chain.invoke({"context": format_context(docs), "question": question}).strip()
 
     answered = bool(docs) and is_answered(answer)
-    # Only cite sources when the answer actually came from them.
-    sources = sorted({d.metadata.get("source_file", "Unknown") for d in docs}) if answered else []
+    # Only cite sources when the answer actually came from them. Citations come from
+    # retrieval metadata (so they can't be hallucinated), narrowed to what the answer references.
+    sources = cited_sources(answer, docs) if answered else []
 
     return {
         "answer": answer,

@@ -52,10 +52,12 @@ for msg in st.session_state.messages:
         if msg["role"] == "assistant":
             render_assistant_extras(msg)
 
-if not st.session_state.messages:
+prompt = st.chat_input("Ask a question about your documents...")
+
+if not st.session_state.messages and not prompt:
     st.info("Upload documents on the **Documents** page, then ask a question below.", icon="💡")
 
-if prompt := st.chat_input("Ask a question about your documents..."):
+if prompt:
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)

@@ -13,7 +13,7 @@ def make(**kw):
 
 def test_gemini_defaults():
     s = make(llm_provider="gemini")
-    assert s.chat_model == "gemini-flash-latest"
+    assert s.chat_model == "gemini-flash-lite-latest"
     assert s.embedding_model == "gemini-embedding-001"
     assert s.embedding_dimension == 768
     assert s.index_name == "enterprise-chatbot-gemini"
