@@ -4,7 +4,7 @@ venv/
 __pycache__/
 *.pyc
 .pytest_cache/
-chatbot.db
+*.db
 data/*.db
 *.egg-info/
 dist/
@@ -12,3 +12,4 @@ dist/
 .vscode/
 .idea/
 .claude/
+.streamlit/secrets.toml

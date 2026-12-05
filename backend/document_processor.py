@@ -1,5 +1,7 @@
 """Ingestion layer of the RAG pipeline: parse -> chunk -> embed -> store in Pinecone."""
+import hashlib
 import io
+import logging
 from functools import lru_cache
 from pathlib import Path
 
@@ -11,6 +13,8 @@ from backend.config import settings
 from backend.llm_providers import get_embeddings
 
 SUPPORTED_EXTENSIONS = {".pdf", ".txt", ".md"}
+SAMPLE_DOCS_DIR = Path(__file__).resolve().parents[1] / "data" / "sample_docs"
+logger = logging.getLogger("chatbot")
 
 
 class UnsupportedFileError(ValueError):
@@ -80,8 +84,28 @@ def get_vector_store():
     return PineconeVectorStore(index=pc.Index(name), embedding=get_embeddings())
 
 
+def chunk_ids(filename: str, count: int) -> list[str]:
+    """Stable vector IDs, so re-indexing a file overwrites its chunks instead of duplicating them."""
+    stem = hashlib.sha1(filename.encode("utf-8")).hexdigest()[:16]
+    return [f"{stem}-{i}" for i in range(count)]
+
+
 def process_document(file_bytes: bytes, filename: str) -> int:
     """Parse, chunk and index a document. Returns the number of chunks stored."""
     chunks = split_into_chunks(load_pages(file_bytes, filename), filename)
-    get_vector_store().add_documents(chunks)
+    get_vector_store().add_documents(chunks, ids=chunk_ids(filename, len(chunks)))
     return len(chunks)
+
+
+def seed_sample_documents() -> dict[str, int]:
+    """Index the bundled sample documents. Idempotent thanks to stable IDs.
+
+    Used by the hosted demo so a fresh container (or a recreated Pinecone index) always
+    has a working knowledge base without anyone uploading files by hand.
+    """
+    indexed = {}
+    for path in sorted(SAMPLE_DOCS_DIR.iterdir()):
+        if path.suffix.lower() in SUPPORTED_EXTENSIONS:
+            indexed[path.name] = process_document(path.read_bytes(), path.name)
+    logger.info("Seeded sample documents: %s", indexed)
+    return indexed

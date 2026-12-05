@@ -1,6 +1,9 @@
 """FastAPI backend: chat, document ingestion and KPI analytics endpoints."""
 import json
 import logging
+import threading
+import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
@@ -13,14 +16,34 @@ from sqlalchemy.orm import Session
 
 from backend import document_processor, rag_pipeline
 from backend.config import settings
-from backend.database import Conversation, Document, get_db, init_db
+from backend.database import Conversation, Document, SessionLocal, get_db, init_db
 
 logger = logging.getLogger("chatbot")
+
+
+def seed_knowledge_base() -> None:
+    """Index the sample documents (hosted demo) and register them in the document table."""
+    try:
+        seeded = document_processor.seed_sample_documents()
+    except Exception:  # never block startup on an upstream hiccup
+        logger.exception("Seeding sample documents failed")
+        return
+    db = SessionLocal()
+    try:
+        known = {name for (name,) in db.query(Document.filename).all()}
+        db.add_all(Document(filename=name, chunk_count=n)
+                   for name, n in seeded.items() if name not in known)
+        db.commit()
+    finally:
+        db.close()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    if settings.seed_sample_docs and settings.ai_configured:
+        # In the background, so the app is reachable while embeddings are computed.
+        threading.Thread(target=seed_knowledge_base, daemon=True).start()
     yield
 
 
@@ -52,6 +75,46 @@ def require_ai_configured() -> None:
         )
 
 
+class RateLimiter:
+    """Sliding one-hour window per key. In-memory: fine for a single-instance demo."""
+
+    def __init__(self):
+        self._hits: dict[str, deque] = defaultdict(deque)
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, limit: int, window_s: int = 3600) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            hits = self._hits[key]
+            while hits and now - hits[0] > window_s:
+                hits.popleft()
+            if len(hits) >= limit:
+                return False
+            hits.append(now)
+            return True
+
+
+limiter = RateLimiter()
+
+
+def demo_rate_limit(req: "ChatRequest") -> None:
+    """Protect the shared free-tier API quota when the app is public."""
+    if not settings.demo_mode:
+        return
+    if not limiter.allow(f"session:{req.session_id}", settings.demo_questions_per_session):
+        raise HTTPException(status_code=429, detail="Demo limit reached for this session. "
+                            "Please try again in an hour, or run the project locally.")
+    if not limiter.allow("global", settings.demo_questions_global):
+        raise HTTPException(status_code=429, detail="The public demo is busy right now. "
+                            "Please try again later.")
+
+
+def require_uploads_enabled() -> None:
+    if settings.demo_mode:
+        raise HTTPException(status_code=403, detail="Uploads are disabled in the public demo. "
+                            "Run the project locally to index your own documents.")
+
+
 def upstream_error(exc: Exception, what: str) -> HTTPException:
     """Turn an OpenAI / Gemini / Pinecone failure into a clear HTTP error."""
     text = str(exc)
@@ -76,6 +139,7 @@ def health_check():
         "llm_provider": settings.llm_provider,
         "chat_model": settings.chat_model,
         "embedding_model": settings.embedding_model,
+        "demo_mode": settings.demo_mode,
     }
 
 
@@ -83,6 +147,7 @@ def health_check():
 @app.post("/chat", dependencies=[Depends(require_ai_configured)])
 def chat(req: ChatRequest, db: Session = Depends(get_db)):
     """Answer a question from the indexed documents and log it for KPI tracking."""
+    demo_rate_limit(req)
     try:
         result = rag_pipeline.ask_question(req.question.strip())
     except Exception as exc:  # surface upstream (LLM / Pinecone) failures cleanly
@@ -103,7 +168,8 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
 
 
 # ── Documents ─────────────────────────────────────────────────────────────────
-@app.post("/documents/upload", dependencies=[Depends(require_ai_configured)])
+@app.post("/documents/upload",
+          dependencies=[Depends(require_uploads_enabled), Depends(require_ai_configured)])
 async def upload_document(file: UploadFile = File(...), db: Session = Depends(get_db)):
     """Upload a PDF / TXT / MD file and index it into the vector store."""
     file_bytes = await file.read()

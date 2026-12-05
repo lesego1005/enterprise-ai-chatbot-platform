@@ -23,6 +23,7 @@ requests==2.34.2
 
 # Database
 SQLAlchemy==2.1.9
+psycopg[binary]==3.3.9   # optional hosted Postgres (Neon) for persistent KPIs
 
 # Configuration
 pydantic==2.14.4

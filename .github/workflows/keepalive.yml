@@ -1,0 +1,21 @@
+name: keep demo index active
+
+# Pinecone's free plan archives indexes that receive no API calls for several days.
+# A tiny read every 3 days keeps the hosted demo's knowledge base available.
+on:
+  schedule:
+    - cron: "17 6 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - run: pip install pinecone==7.3.0
+      - name: Read index stats
+        env:
+          PINECONE_API_KEY: ${{ secrets.PINECONE_API_KEY }}
+          INDEX_NAME: enterprise-chatbot-gemini
+        run: |
+          if [ -z "$PINECONE_API_KEY" ]; then echo "PINECONE_API_KEY secret not set, skipping"; exit 0; fi
+          python -c "import os; from pinecone import Pinecone; idx = Pinecone(api_key=os.environ['PINECONE_API_KEY']).Index(os.environ['INDEX_NAME']); print(idx.describe_index_stats())"

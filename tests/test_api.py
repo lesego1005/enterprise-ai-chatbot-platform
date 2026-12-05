@@ -96,3 +96,27 @@ def test_trends_and_top_questions(client, monkeypatch):
 
     usage = client.get("/analytics/source-usage").json()
     assert usage == [{"document": "policy.pdf", "citations": 3}]
+
+
+def test_demo_mode_locks_uploads_and_rate_limits(client, monkeypatch):
+    monkeypatch.setattr(main.settings, "demo_mode", True)
+    monkeypatch.setattr(main.settings, "demo_questions_per_session", 2)
+    monkeypatch.setattr(main, "limiter", main.RateLimiter())
+    monkeypatch.setattr(rag_pipeline, "ask_question", fake_answer(True))
+
+    r = client.post("/documents/upload", files={"file": ("a.md", b"text")})
+    assert r.status_code == 403
+    assert client.get("/health").json()["demo_mode"] is True
+
+    codes = [client.post("/chat", json={"question": "Q", "session_id": "s"}).status_code
+             for _ in range(3)]
+    assert codes == [200, 200, 429]
+    # Another session still has its own allowance
+    assert client.post("/chat", json={"question": "Q", "session_id": "t"}).status_code == 200
+
+
+def test_postgres_url_gets_driver():
+    from backend.config import Settings
+    s = Settings(_env_file=None, database_url="postgres://u:p@host/db")
+    assert s.sqlalchemy_url == "postgresql+psycopg://u:p@host/db"
+    assert Settings(_env_file=None).sqlalchemy_url.startswith("sqlite")

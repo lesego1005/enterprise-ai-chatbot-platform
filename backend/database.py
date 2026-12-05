@@ -1,4 +1,4 @@
-"""SQLite persistence: conversation audit log + document registry (powers the KPI dashboard)."""
+"""Persistence (SQLite locally, optional hosted Postgres): conversation audit log + document registry (powers the KPI dashboard)."""
 from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, Float, Integer, String, Text, create_engine
@@ -7,7 +7,12 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 from backend.config import settings
 
 Base = declarative_base()
-engine = create_engine(settings.database_url, connect_args={"check_same_thread": False})
+_url = settings.sqlalchemy_url
+engine = create_engine(
+    _url,
+    connect_args={"check_same_thread": False} if _url.startswith("sqlite") else {},
+    pool_pre_ping=True,  # serverless Postgres drops idle connections
+)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 

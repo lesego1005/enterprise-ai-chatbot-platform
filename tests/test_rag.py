@@ -24,8 +24,9 @@ class FakeStore:
     def as_retriever(self, search_kwargs=None):
         return self.retriever
 
-    def add_documents(self, docs):
+    def add_documents(self, docs, ids=None):
         self.added.extend(docs)
+        self.ids = ids
 
 
 def _doc(text, source, page=1):
@@ -95,6 +96,18 @@ def test_text_document_is_chunked_and_tagged(monkeypatch):
     assert n == len(store.added) > 1
     assert all(c.metadata["source_file"] == "policy.txt" for c in store.added)
     assert all(len(c.page_content) <= 500 for c in store.added)
+    # Stable IDs: re-uploading the same file overwrites instead of duplicating
+    assert store.ids == document_processor.chunk_ids("policy.txt", n)
+    assert len(set(store.ids)) == n
+
+
+def test_seed_sample_documents(monkeypatch):
+    store = FakeStore([])
+    monkeypatch.setattr(document_processor, "get_vector_store", lambda: store)
+    seeded = document_processor.seed_sample_documents()
+    assert set(seeded) == {"employee_leave_policy.md", "it_security_guidelines.md",
+                           "travel_expense_policy.pdf"}
+    assert all(n > 0 for n in seeded.values())
 
 
 def test_unsupported_and_empty_files_rejected():

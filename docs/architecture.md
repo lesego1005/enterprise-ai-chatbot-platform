@@ -2,7 +2,7 @@
 
 ```
                 ┌──────────────────────────── Streamlit frontend (:8501) ───────────────────────────┐
-                │  Chat (app.py)        Documents (1_Documents.py)       KPI Dashboard (2_KPI_...)  │
+                │  Chat (views/chat.py)  Knowledge base (views/documents.py)  Analytics (analytics)  │
                 └──────────┬───────────────────────┬────────────────────────────┬───────────────────┘
                            │ POST /chat            │ POST /documents/upload     │ GET /analytics/*
                            ▼                       ▼                            ▼
@@ -16,7 +16,7 @@
 ```
 
 ## Ingestion flow (document_processor.py)
-1. User uploads PDF / TXT / MD on the Documents page.
+1. User uploads PDF / TXT / MD on the Knowledge base page.
 2. Text is extracted per page (`pypdf`); empty/scanned files are rejected with a clear error.
 3. `RecursiveCharacterTextSplitter` splits text into 500-character chunks with 50-character overlap.
 4. Each chunk is tagged with `source_file` and `page` metadata.
@@ -60,9 +60,13 @@ provider, re-upload documents. Free-tier rate-limit errors are returned as HTTP 
 | Audit log | Every question/answer stored with timestamp, sources and latency |
 | Secrets | API keys only in `.env` (git-ignored, docker-ignored) |
 | Input limits | Question length ≤ 2000 chars, upload size ≤ 20 MB, file-type allow-list |
+| Public demo mode | Read-only knowledge base, per-session and global hourly question limits |
+| Idempotent ingestion | Stable chunk IDs per file: re-indexing overwrites instead of duplicating |
 
 ## Deployment
 - **Local:** two processes (`uvicorn` + `streamlit`).
+- **Public demo:** one Streamlit Community Cloud app with `EMBED_BACKEND=true` (the backend runs in a
+  background thread of the same process). See [deployment.md](deployment.md).
 - **Docker:** `docker compose up --build` — backend + frontend containers; frontend reaches the backend at
   `http://backend:8000`; SQLite persisted in a named volume.
-- **AWS EC2:** see the deployment section in the README.
+- **AWS EC2:** see [deployment.md](deployment.md).

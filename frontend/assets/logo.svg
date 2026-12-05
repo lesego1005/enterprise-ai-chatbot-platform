@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="32" viewBox="0 0 220 32">
+  <rect x="0" y="2" width="28" height="28" rx="8" fill="#1A1A1A"/>
+  <path d="M8 21.5 L14 9.5 L20 21.5" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="14" cy="18" r="1.8" fill="#60A5FA"/>
+  <text x="38" y="22" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="16" font-weight="600" fill="#1A1A1A">Enterprise Assistant</text>
+</svg>

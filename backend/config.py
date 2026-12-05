@@ -43,6 +43,21 @@ class Settings(BaseSettings):
     top_k_results: int = 4
     max_upload_mb: int = 20
 
+    # Public demo hosting (see docs/deployment.md)
+    demo_mode: bool = False            # read-only knowledge base + per-session rate limits
+    seed_sample_docs: bool = False     # index data/sample_docs on startup (idempotent)
+    demo_questions_per_session: int = 15   # per hour, per chat session
+    demo_questions_global: int = 200       # per hour, across all visitors
+
+    @property
+    def sqlalchemy_url(self) -> str:
+        """Hosted Postgres (e.g. Neon) hands out postgres:// URLs; SQLAlchemy needs a driver name."""
+        url = self.database_url
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix):]
+        return url
+
     @property
     def chat_model(self) -> str:
         return self.chat_model_override or PROVIDER_DEFAULTS[self.llm_provider]["chat"]
