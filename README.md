@@ -7,7 +7,7 @@
 ![License](https://img.shields.io/badge/license-MIT-green)
 [![tests](https://github.com/lesego1005/lesego1005-enterprise-ai-chatbot-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/lesego1005/lesego1005-enterprise-ai-chatbot-platform/actions/workflows/tests.yml)
 
-**Live demo: [YOUR-APP.streamlit.app](https://YOUR-APP.streamlit.app)** (if it is asleep, click "wake up" and give it under a minute)
+**Live demo: [lesego-rag-assistant.streamlit.app](https://lesego-rag-assistant.streamlit.app)** (if it is asleep, click "wake up" and give it under a minute)
 
 **An end-to-end retrieval-augmented generation (RAG) chatbot with outcome KPIs, built around the enterprise "expert chatbot" use case: employees ask questions and get answers grounded in company documents.**
 
