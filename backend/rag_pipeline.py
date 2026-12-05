@@ -12,7 +12,7 @@ from backend.llm_providers import get_chat_model
 NOT_FOUND_MESSAGE = "I could not find this information in the uploaded documents."
 
 # The system prompt is the main guardrail: it constrains the model to the retrieved context.
-SYSTEM_PROMPT = f"""You are an expert enterprise AI assistant for BMW Group.
+SYSTEM_PROMPT = f"""You are an expert enterprise AI assistant for this organisation's employees.
 You answer questions ONLY using the document context provided below.
 
 Rules you must always follow:

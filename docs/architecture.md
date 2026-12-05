@@ -7,12 +7,12 @@
                            │ POST /chat            │ POST /documents/upload     │ GET /analytics/*
                            ▼                       ▼                            ▼
                 ┌──────────────────────────── FastAPI backend (:8000) ──────────────────────────────┐
-                │  rag_pipeline.py            document_processor.py           database.py (SQLite)  │
+                │  rag_pipeline.py            document_processor.py           database.py (SQL)     │
                 └──────┬──────────────┬─────────────┬───────────────┬──────────────────┬────────────┘
                        │ retrieve k=4 │ generate    │ embed chunks  │ upsert vectors   │ audit log + KPIs
                        ▼              ▼             ▼               ▼                  ▼
-                   Pinecone      Chat LLM            Embedding model                chatbot.db
-                                  (Gemini Flash / GPT-4o-mini, selected by LLM_PROVIDER)
+                   Pinecone      Chat LLM            Embedding model           SQLite / Postgres
+                                  (Gemini Flash-Lite / GPT-4o-mini, by LLM_PROVIDER)
 ```
 
 ## Ingestion flow (document_processor.py)

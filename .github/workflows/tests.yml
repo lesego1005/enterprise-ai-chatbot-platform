@@ -16,3 +16,14 @@ jobs:
       - run: pip install -r requirements.txt
       # The test suite fakes the LLM and vector store: no API keys or network calls needed.
       - run: pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t enterprise-ai-chatbot .
+      # Smoke test: the API boots and answers /health without any keys
+      - run: |
+          docker run -d -p 8000:8000 --name api enterprise-ai-chatbot
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/health && exit 0; sleep 2; done
+          docker logs api; exit 1

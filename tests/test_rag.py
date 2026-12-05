@@ -89,7 +89,7 @@ def test_prompt_contains_guardrails():
 def test_text_document_is_chunked_and_tagged(monkeypatch):
     store = FakeStore([])
     monkeypatch.setattr(document_processor, "get_vector_store", lambda: store)
-    text = ("BMW policy paragraph. " * 100).encode()
+    text = ("Company policy paragraph. " * 100).encode()
 
     n = document_processor.process_document(text, "policy.txt")
 

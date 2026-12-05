@@ -1,7 +1,7 @@
 # KPI Framework
 
 The platform measures outcomes, not just activity. Each KPI is computed from the conversation audit
-log in SQLite and exposed through the `/analytics/*` endpoints that feed the KPI dashboard.
+log (SQLite locally, Postgres optional) and exposed through the `/analytics/*` endpoints that feed the KPI dashboard.
 
 | KPI | Category | Definition | Target | Source |
 |-----|----------|-----------|--------|--------|

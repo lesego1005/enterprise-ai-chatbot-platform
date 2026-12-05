@@ -9,10 +9,11 @@
 
 **Live demo: [YOUR-APP.streamlit.app](https://YOUR-APP.streamlit.app)** (if it is asleep, click "wake up" and give it under a minute)
 
-**A production-grade RAG chatbot platform demonstrating enterprise AI engineering — built to mirror the BMW Expert Chatbot architecture.**
+**An end-to-end retrieval-augmented generation (RAG) chatbot with outcome KPIs, built around the enterprise "expert chatbot" use case: employees ask questions and get answers grounded in company documents.**
 
 Business users upload company documents; an AI assistant answers questions **only** from those documents, with citations,
-a deterministic "I don't know" fallback, a full audit log and a live outcome-KPI dashboard.
+a fixed "I could not find this" fallback, a full audit log and a live analytics dashboard. The demo uses three
+fictional sample policies (leave, IT security, travel expenses).
 
 ---
 
@@ -32,35 +33,35 @@ a deterministic "I don't know" fallback, a full audit log and a live outcome-KPI
 - **RAG pipeline** — LangChain + embeddings + Pinecone vector search; the LLM answers only from retrieved context
 - **Provider-agnostic** — switch between Google Gemini (free tier) and OpenAI with one line in `.env` (`LLM_PROVIDER`); no vendor lock-in
 - **Citation-backed answers** — every grounded answer shows its source documents
-- **Hallucination guardrails** — engineered system prompt, fixed fallback answer, prompt-injection hardening, temperature 0.1
+- **Hallucination guardrails** — grounding system prompt, fixed fallback answer, prompt-injection hardening, sources taken from retrieval metadata
 - **Document management** — upload PDF / TXT / Markdown through the UI; automatic chunking and indexing
 - **Analytics**: adoption, resolution rate, latency, quality score, daily trends, knowledge gaps, citation coverage
 - **User quality feedback** — 1–5 star rating on every answer
-- **Audit logging** — every conversation stored in SQLite with sources, latency and outcome
+- **Audit logging** — every conversation stored with sources, latency and outcome (SQLite locally, Postgres optional)
 - **Modern chat UI**: clean, ChatGPT-style layout with suggested questions, source chips and per-answer timing
-- **Free, always-on public demo**: single-app deployment on Streamlit Community Cloud, read-only demo mode, per-session rate limits and a self-seeding knowledge base ([docs/deployment.md](docs/deployment.md))
-- **Docker**: backend + frontend run with one command
-- **CI**: GitHub Actions runs the test suite on every push
+- **Free public demo**: single-app deployment on Streamlit Community Cloud, read-only demo mode, per-session rate limits and a self-seeding knowledge base ([docs/deployment.md](docs/deployment.md))
+- **Docker**: backend + frontend as two containers with one command; the image is built in CI
+- **CI**: GitHub Actions runs the tests and builds the Docker image on every push
 - **Product backlog** — epics with outcome KPIs, priorities and kill criteria ([docs/product_backlog.md](docs/product_backlog.md))
-- **Tested** — 28 pytest tests covering the RAG logic and every API endpoint, with no network calls
+- **Tested** — 28 pytest tests covering the RAG logic, every API endpoint, demo-mode limits and provider switching, with no network calls
 
 ## Architecture
 ```
  Streamlit UI (:8501)  ── Chat · Knowledge base · Analytics
-        │  REST
+        │  REST (separate process locally; same process in the hosted demo)
         ▼
  FastAPI (:8000) ──► RAG pipeline ──► Pinecone (vector search)
         │                  └────────► LLM + embeddings: Gemini (default, free) or OpenAI
-        └──► SQLite (audit log + KPIs)
+        └──► SQLite or Postgres (audit log + KPIs)
 ```
 Full details: [docs/architecture.md](docs/architecture.md)
 
 ## Tech Stack
 | Component | Technology | Purpose |
 |-----------|-----------|---------|
-| Frontend | Streamlit + Plotly | Chat UI, document upload, KPI dashboard |
+| Frontend | Streamlit + Plotly | Chat UI, document upload, analytics dashboard |
 | Backend | FastAPI + Uvicorn | REST API, request validation, orchestration |
-| LLM | Google Gemini Flash (default) · OpenAI GPT-4o-mini (optional) | Answer generation |
+| LLM | Google Gemini Flash-Lite (default, free tier) · OpenAI GPT-4o-mini (optional) | Answer generation |
 | Embeddings | gemini-embedding-001 (768-d) · text-embedding-3-small (1536-d) | Semantic vectors |
 | RAG framework | LangChain (LCEL) | Prompting, chunking, retrieval |
 | Vector DB | Pinecone (serverless, AWS us-east-1) | Similarity search |
@@ -69,7 +70,7 @@ Full details: [docs/architecture.md](docs/architecture.md)
 | Hosting | Streamlit Community Cloud, GitHub Actions | Free public demo, CI |
 
 ## Quick Start
-Prerequisites: Python 3.11+ and two **free** keys — a [Google AI Studio API key](https://aistudio.google.com/apikey) (Gemini) and a [Pinecone API key](https://app.pinecone.io) (Starter plan).
+Prerequisites: Python 3.11+ (3.12 recommended) and two **free** keys — a [Google AI Studio API key](https://aistudio.google.com/apikey) (Gemini) and a [Pinecone API key](https://app.pinecone.io) (Starter plan).
 To use OpenAI instead, set `LLM_PROVIDER=openai` and `OPENAI_API_KEY` in `.env` (paid, pre-purchased credits).
 
 ```bash
@@ -82,7 +83,8 @@ copy .env.example .env            # macOS/Linux: cp .env.example .env  — then 
 uvicorn backend.main:app --reload --port 8000     # terminal 1
 streamlit run frontend/app.py                     # terminal 2
 ```
-Open http://localhost:8501, go to **Knowledge base**, upload the samples from `data/sample_docs/`, and ask
+Open http://localhost:8501, go to **Knowledge base**, upload the samples from `data/sample_docs/` (or set
+`SEED_SAMPLE_DOCS=true` in `.env` to index them automatically on startup), and ask
 *"How many days of annual leave do I get?"*. API docs: http://localhost:8000/docs
 
 ### With Docker
@@ -108,7 +110,7 @@ pytest
 Methodology: [docs/kpi_framework.md](docs/kpi_framework.md)
 
 ## Business Case — Why This Is Enterprise-Safe
-- **No hallucinations by design** — the model may only use retrieved document context; if the answer isn't there it says so.
+- **Grounded by design** — the model is instructed to use only retrieved document context and to say so when the answer isn't there, which keeps hallucinations rare and visible as a KPI.
 - **Auditability** — every question, answer, source and latency is logged for compliance review.
 - **Controllable behaviour** — the system prompt is a single, version-controlled configuration point.
 - **Measurable value** — outcome KPIs prove (or disprove) business value; knowledge gaps show where to invest next.
@@ -117,9 +119,9 @@ Methodology: [docs/kpi_framework.md](docs/kpi_framework.md)
 ## API
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| GET | `/health` | Health + whether API keys are configured |
-| POST | `/chat` | Ask a question → answer, sources, latency, conversation_id |
-| POST | `/documents/upload` | Upload & index a PDF / TXT / MD file |
+| GET | `/health` | Health, configured provider and model, demo mode |
+| POST | `/chat` | Ask a question → answer, sources, latency, conversation_id (rate-limited in demo mode) |
+| POST | `/documents/upload` | Upload & index a PDF / TXT / MD file (disabled in demo mode) |
 | GET | `/documents` | List indexed documents |
 | GET | `/analytics/kpis` | Headline KPIs |
 | GET | `/analytics/trends` | Daily volume and resolution rate |
@@ -139,8 +141,8 @@ Step-by-step guide, plus Docker and AWS EC2 options: [docs/deployment.md](docs/d
 ```
 backend/      FastAPI app, RAG pipeline, ingestion, database, config
 frontend/     Streamlit app: app.py (navigation, theme), views/ (chat, knowledge base, analytics)
-data/         Sample documents for testing
-tests/        pytest suite (RAG logic + API)
+data/         Fictional sample policies used by the demo
+tests/        pytest suite (RAG logic, API, providers, demo mode)
 docs/         Architecture, deployment, product backlog, KPI framework
 .github/      CI (tests) and the demo keep-alive workflow
 ```
@@ -152,7 +154,7 @@ docs/         Architecture, deployment, product backlog, KPI framework
 - **Measure from day one** — logging every interaction made the KPI dashboard almost free to build.
 - **Model choice is a latency decision** — on the Gemini free tier the full Flash "thinking" model took 15–60 s per answer; Flash-Lite gave identical answers on my test set in ~3–6 s. Grounded extraction doesn't need heavy reasoning, and the KPI dashboard made the problem visible immediately.
 - **Abstract the model provider** — a small factory layer made swapping OpenAI for Gemini a config change, not a rewrite; each provider gets its own vector index because embeddings from different models aren't comparable.
-- **A public demo is a product, not a port-forward**: read-only mode, rate limits and self-seeding make a free-tier deployment safe to share and impossible to leave broken.
+- **A public demo is a product, not a port-forward**: read-only mode, rate limits and self-seeding make a free-tier deployment safe to share and able to recover on its own after a restart.
 
 ## License
-MIT
+MIT, see [LICENSE](LICENSE)

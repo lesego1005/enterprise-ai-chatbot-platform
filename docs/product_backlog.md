@@ -25,7 +25,7 @@
 | Voice Interface | As a shop-floor worker, I want to ask questions by voice. | — no measurable outcome defined | — | ❌ Killed — no outcome KPI, low demand signal |
 
 ## Acceptance criteria (Done epics)
-- **Document Intelligence:** PDF/TXT/MD upload via UI; chunks embedded and stored in Pinecone; document registry visible on the Documents page.
+- **Document Intelligence:** PDF/TXT/MD upload via UI; chunks embedded and stored in Pinecone; document registry visible on the Knowledge base page.
 - **Safe AI Responses:** system prompt restricts answers to retrieved context; fixed "could not find" fallback; sources shown only for grounded answers; prompt-injection instruction in system prompt.
 - **Outcome Tracking:** every conversation logged with latency and `was_answered`; dashboard shows adoption, resolution, latency, quality, trends.
 - **User Quality Feedback:** 1–5 star rating on every answer, persisted and averaged.
