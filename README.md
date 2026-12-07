@@ -5,7 +5,7 @@
 ![Streamlit](https://img.shields.io/badge/Streamlit-frontend-FF4B4B?logo=streamlit&logoColor=white)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED?logo=docker&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-green)
-[![tests](https://github.com/lesego1005/lesego1005-enterprise-ai-chatbot-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/lesego1005/lesego1005-enterprise-ai-chatbot-platform/actions/workflows/tests.yml)
+[![tests](https://github.com/lesego1005/enterprise-ai-chatbot-platform/actions/workflows/tests.yml/badge.svg)](https://github.com/lesego1005/enterprise-ai-chatbot-platform/actions/workflows/tests.yml)
 
 **Live demo: [lesego-rag-assistant.streamlit.app](https://lesego-rag-assistant.streamlit.app)** (if it is asleep, click "wake up" and give it under a minute)
 
@@ -74,8 +74,8 @@ Prerequisites: Python 3.11+ (3.12 recommended) and two **free** keys — a [Goog
 To use OpenAI instead, set `LLM_PROVIDER=openai` and `OPENAI_API_KEY` in `.env` (paid, pre-purchased credits).
 
 ```bash
-git clone https://github.com/lesego1005/lesego1005-enterprise-ai-chatbot-platform
-cd lesego1005-enterprise-ai-chatbot-platform
+git clone https://github.com/lesego1005/enterprise-ai-chatbot-platform
+cd enterprise-ai-chatbot-platform
 python -m venv .venv
 .venv\Scripts\activate            # Windows   (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
