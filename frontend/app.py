@@ -9,8 +9,10 @@ st.set_page_config(page_title="Enterprise Assistant", page_icon=str(ASSETS / "ic
                    layout="wide", initial_sidebar_state="expanded")
 apply_theme()
 
-if EMBED_BACKEND:
-    start_embedded_backend()
+if EMBED_BACKEND and (startup_error := start_embedded_backend()):
+    st.error("The assistant's backend failed to start.", icon=":material/error:")
+    with st.expander("Details"):
+        st.code(startup_error[-3000:])
 
 st.logo(str(ASSETS / "logo.svg"), icon_image=str(ASSETS / "icon.svg"), size="large")
 

@@ -65,25 +65,51 @@ def api_post(path: str, json=None, files=None):
         raise APIError(f"Cannot reach the backend at {API_URL}. Is it running?") from exc
 
 
-@st.cache_resource(show_spinner="Starting the assistant...")
-def start_embedded_backend() -> bool:
-    """Start uvicorn in a daemon thread once per process and wait until it answers."""
+@st.cache_resource
+def _embedded_backend() -> dict:
+    """Start uvicorn in a daemon thread once per process; record why it stopped, if it does."""
+    import traceback
+
     import uvicorn
 
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     os.chdir(ROOT)  # relative paths (SQLite file, sample docs) resolve from the project root
-    server = uvicorn.Server(uvicorn.Config(
-        "backend.main:app", host="127.0.0.1", port=EMBED_PORT, log_level="warning"))
-    threading.Thread(target=server.run, daemon=True).start()
-    for _ in range(120):
+    state: dict = {"error": None}
+
+    def run() -> None:
         try:
-            if requests.get(f"{API_URL}/health", timeout=1).ok:
-                return True
-        except requests.ConnectionError:
-            pass
-        time.sleep(0.25)
-    return False
+            uvicorn.Server(uvicorn.Config(
+                "backend.main:app", host="127.0.0.1", port=EMBED_PORT, log_level="warning")).run()
+            state["error"] = "The backend server stopped."
+        except BaseException:  # uvicorn exits via SystemExit when the app fails to import
+            state["error"] = traceback.format_exc()
+            print(state["error"], file=sys.stderr, flush=True)
+
+    state["thread"] = threading.Thread(target=run, daemon=True, name="embedded-backend")
+    state["thread"].start()
+    return state
+
+
+def start_embedded_backend(timeout_s: float = 90) -> str | None:
+    """Ensure the in-process backend is answering. Returns an error message, or None when ready.
+
+    Not cached: a slow first start (cold container) is waited for again on the next rerun
+    instead of being remembered as a failure.
+    """
+    state = _embedded_backend()
+    deadline = time.monotonic() + timeout_s
+    with st.spinner("Starting the assistant..."):
+        while time.monotonic() < deadline:
+            try:
+                if requests.get(f"{API_URL}/health", timeout=1).ok:
+                    return None
+            except requests.RequestException:
+                pass
+            if not state["thread"].is_alive():
+                return state["error"] or "The backend thread exited."
+            time.sleep(0.5)
+    return f"The backend did not answer within {timeout_s:.0f} seconds."
 
 
 def get_health() -> dict | None:
@@ -194,7 +220,8 @@ def answer_meta(sources: list[str], response_time_ms: float | None) -> None:
 
 def sidebar_status(health: dict | None) -> None:
     if health is None:
-        dot, text = "off", "Backend offline"
+        dot, text = "off", ("Backend offline" if EMBED_BACKEND
+                            else "Backend offline (set EMBED_BACKEND for single-app hosting)")
     elif not health.get("ai_configured"):
         dot, text = "warn", "Missing " + ", ".join(health.get("missing_keys", []))
     else:
